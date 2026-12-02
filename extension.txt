@@ -1,0 +1,71 @@
+Extension: Curves, Trigonometry, and Color Schemes
+
+Motivation. The original draw language can only produce straight Line segments,
+and it only has integer arithmetic. That makes anything round -- a circle, a
+petal, a smooth wave -- tedious or impossible to draw: you would have to compute
+dozens of points by hand with no sine or cosine. This extension makes curved and
+rotational art a first-class part of the language, and adds a way to see the
+order in which a drawing is built.
+
+1. Three new shapes. A Path's shape may now be any of:
+
+   - Line(start: Point, end: Point)                 (unchanged)
+   - Circle(center: Point, radius: Int)
+   - Arc(center: Point, radius: Int, from: Int, to: Int)
+   - Curve(start: Point, control: Point, end: Point)
+
+   Circle is a full circle. Arc is the part of a circle between two angles,
+   given in whole degrees. Angle 0 points right (+x), and because the canvas's
+   y axis points down, angles increase clockwise on screen (90 points down).
+   The pen travels from `from` to `to`, so an Arc with from > to is drawn
+   counter-clockwise, and a sweep larger than 360 wraps around more than once.
+   Curve is a quadratic Bezier curve: it leaves `start` heading toward
+   `control` and arrives at `end` coming from the direction of `control`.
+   All of these are ordinary records: they can be built with positional or
+   labelled arguments (Circle(radius: 50, center: p)), and their fields can be
+   read with field access (c.radius, a.from, k.control). A negative radius is
+   reported as a "bad drawing" error instead of crashing.
+
+   Each new shape is converted (in render.gleam) into a polyline of evenly
+   spaced points whose number depends on the shape's size, so a large circle is
+   smooth and a small one is cheap. Because the canvas already reveals a path by
+   drawing a growing prefix of its polyline over the path's start..end time
+   window, circles, arcs, and curves animate as if traced by a pen, and they
+   work with the speed slider, pause, reverse, and reset exactly like lines.
+   Point, Line, and Path themselves are not changed.
+
+2. Integer trigonometry built-ins. Two new global functions:
+
+   - sin(degrees: Int, scale: Int) -> Int   = round(scale * sin(degrees))
+   - cos(degrees: Int, scale: Int) -> Int   = round(scale * cos(degrees))
+
+   The scale argument keeps the language integer-only while still giving
+   precise results: Point(cos(a, r), sin(a, r)) is the point at angle a on a
+   circle of radius r, using exactly the same angle convention as Arc. These
+   make polar drawings (stars, spirographs, rosettes, rotated copies) easy to
+   write recursively. Calling them with non-integers is a type error, like the
+   other built-ins.
+
+3. Color schemes. A new "Colors" menu under the canvas chooses how paths are
+   colored:
+   - Classic: the original six-color cycle (the default, so nothing changes
+     unless you choose otherwise).
+   - Rainbow: hue sweeps once around the color wheel from the first path in
+     the list to the last.
+   - Sunset: a gradient from deep violet through pink to gold.
+   - Mono: every path in the same warm ink color, like a pen plotter.
+   Rainbow and Sunset are gradients over the order of the returned list, so
+   they reveal the structure of a recursive drawing (for example, which
+   branches of a tree come first). Changing the scheme recolors the current
+   drawing in place without restarting its animation, and the choice is
+   remembered in localStorage across visits.
+
+4. New example drawings that show off the features, added after the original
+   four examples: "spirograph" (a ring of circles placed with sin/cos; the
+   shape slider adds circles), "arc_rings" (concentric arcs with growing
+   sweeps; the slider adds rings), and "curve_web" (Bezier threads across a
+   circle; the slider bends every curve from one side to the other).
+
+The original behavior is preserved: Line drawings render exactly as before, all
+existing functions keep their names and signatures, and the default color
+scheme is the original palette.
